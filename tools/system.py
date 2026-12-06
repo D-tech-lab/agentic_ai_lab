@@ -33,7 +33,7 @@ def open_notepad() -> str:
     "Push the current project to GitHub. Requires repo_url and commit_message.",
     params={"repo_url": str, "commit_message": str},
 )
-def git_push(repo_url: str, commit_message: str = "Update from Jarvis") -> str:
+def git_push(repo_url: str, commit_message: str = "Update from Spark") -> str:
     token = os.environ.get("GITHUB_TOKEN")
     if not token:
         return "GITHUB_TOKEN environment variable not set."
@@ -47,3 +47,65 @@ def git_push(repo_url: str, commit_message: str = "Update from Jarvis") -> str:
         return "Project pushed to GitHub successfully."
     except subprocess.CalledProcessError as e:
         return f"Git error: {e.stderr.decode()[:200]}"
+        
+@tool(
+    "Write text content to a file. Use this to create or overwrite files like README.md.",
+    params={"path": str, "content": str}
+)
+def write_file(path: str, content: str) -> str:
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(content)
+        return f"Written {len(content)} characters to {path}"
+    except Exception as e:
+        return f"Failed to write file: {e}"
+
+@tool(
+    "Create a new GitHub repository and push the current project to it.",
+    params={"repo_name": str, "private": bool}
+)
+def create_repo_and_push(repo_name: str, private: bool = True) -> str:
+    import os, subprocess, json, urllib.request
+
+    token = os.environ.get("GITHUB_TOKEN")
+    if not token:
+        return "GITHUB_TOKEN not set."
+
+    # 1. Create repo via GitHub API
+    data = json.dumps({"name": repo_name, "private": private}).encode()
+    req = urllib.request.Request(
+        "https://api.github.com/user/repos",
+        data=data, method="POST",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req) as resp:
+            clone_url = json.loads(resp.read())["clone_url"]
+    except Exception as e:
+        return f"Failed to create repo: {e}"
+
+    # 2. Init git if needed, add, commit
+    try:
+        if not os.path.exists(".git"):
+            subprocess.run(["git", "init", "-b", "main"], check=True, capture_output=True)
+        subprocess.run(["git", "add", "."], check=True, capture_output=True)
+        subprocess.run(
+            ["git", "commit", "-m", "Initial commit from Spark"],
+            check=True, capture_output=True,
+        )
+        # set remote WITHOUT token
+        subprocess.run(["git", "remote", "remove", "origin"], capture_output=True)
+        subprocess.run(["git", "remote", "add", "origin", clone_url], check=True, capture_output=True)
+        # push with token only in this single command
+        subprocess.run(
+            ["git", "-c", f"http.extraheader=Authorization: Bearer {token}",
+             "push", "-u", "origin", "main"],
+            check=True, capture_output=True,
+        )
+        return f"Repo '{repo_name}' created and pushed: {clone_url}"
+    except subprocess.CalledProcessError as e:
+        return f"Git error: {e.stderr.decode()[:300]}"

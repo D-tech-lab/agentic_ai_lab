@@ -5,8 +5,8 @@ from safety.guard import try_control
 
 def main() -> None:
     agent = Agent()
-    print("Jarvis online, What can i help you with?")
-    speak("Jarvis online, What can i help you with?")
+    print("Spark: Spark online, What can i help you with?")
+    speak("Spark online, What can i help you with?")
 
     try:
         while True:
@@ -19,12 +19,12 @@ def main() -> None:
 
             control_result = try_control(user_input)
             if control_result:
-                print(f"\nJarvis: {control_result}")
+                print(f"\nSpark: {control_result}")
                 speak(control_result)
                 continue
 
             answer = agent.respond(user_input)
-            print(f"\nJarvis: {answer}")
+            print(f"\nSpark: {answer}")
             speak(answer)
 
     except KeyboardInterrupt:
